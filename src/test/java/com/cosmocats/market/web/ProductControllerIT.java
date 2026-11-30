@@ -15,13 +15,10 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import com.cosmocats.market.config.SecurityConfiguration;
-import com.cosmocats.market.security.ProblemDetailsAuthenticationEntryPoint;
-import com.cosmocats.market.security.ProblemDetailsAccessDeniedHandler;
-import org.springframework.security.test.context.support.WithMockUser;
 import java.math.BigDecimal;
 import java.util.List;
 
@@ -50,7 +47,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @WebMvcTest(ProductController.class)
 @Import({ProductMapper.class, SecurityConfiguration.class, ProblemDetailsAuthenticationEntryPoint.class, ProblemDetailsAccessDeniedHandler.class})
-@WithMockUser
+@WithMockUser(roles = "ADMIN")
 class ProductControllerIT {
 
     private static final String URL = "/api/products";
@@ -368,5 +365,13 @@ class ProductControllerIT {
     void getTopSold_zeroLimit_returns400() throws Exception {
         mockMvc.perform(get(URL + "/top-sold").param("limit", "0").header("X-API-Key", "committee-key-7f3a9c"))
                 .andExpect(status().isBadRequest());
+    }
+    @Test
+    void delete_accessDenied_returns403() throws Exception {
+        doThrow(new AccessDeniedException("denied")).when(productService).delete(1L);
+
+        mockMvc.perform(delete(URL + "/1"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.title").value("Forbidden"));
     }
 }

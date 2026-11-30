@@ -7,6 +7,7 @@ import com.cosmocats.market.exception.ProductNotFoundException;
 import com.cosmocats.market.exception.CategoryNotFoundException;
 import com.cosmocats.market.repository.CategoryRepository;
 import com.cosmocats.market.repository.ProductRepository;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -25,7 +26,7 @@ public class ProductService {
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
 
-
+    @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public Product create(Product product) {
         ProductEntity entity = new ProductEntity();
@@ -48,12 +49,14 @@ public class ProductService {
         return toDomain(findEntity(id));
     }
     @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
     public Product update(Long id, Product updated) {
         ProductEntity entity = findEntity(id);
         fillEntity(entity, updated);
         return toDomain(entity);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     public void delete(Long id) {
         if (!productRepository.existsById(id)) {
             throw new ProductNotFoundException(id);
@@ -84,6 +87,7 @@ public class ProductService {
                 .categoryId(entity.getCategory().getId())
                 .build();
     }
+    @PreAuthorize("hasRole('COMMITTEE') or #limit <= 3")
     public List<TopSoldProductDto> getTopSold(int limit) {
         return productRepository.findTopSoldProducts(OrderStatus.CANCELLED, PageRequest.of(0, limit))
                 .stream()
