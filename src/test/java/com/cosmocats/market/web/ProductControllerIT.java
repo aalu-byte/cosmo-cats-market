@@ -1,10 +1,13 @@
 package com.cosmocats.market.web;
 
+import com.cosmocats.market.config.SecurityConfiguration;
 import com.cosmocats.market.domain.Product;
 import com.cosmocats.market.dto.TopSoldProductDto;
 import com.cosmocats.market.exception.CategoryNotFoundException;
 import com.cosmocats.market.exception.ProductNotFoundException;
 import com.cosmocats.market.mapper.ProductMapper;
+import com.cosmocats.market.security.ProblemDetailsAccessDeniedHandler;
+import com.cosmocats.market.security.ProblemDetailsAuthenticationEntryPoint;
 import com.cosmocats.market.service.ProductService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -12,9 +15,13 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-
+import com.cosmocats.market.config.SecurityConfiguration;
+import com.cosmocats.market.security.ProblemDetailsAuthenticationEntryPoint;
+import com.cosmocats.market.security.ProblemDetailsAccessDeniedHandler;
+import org.springframework.security.test.context.support.WithMockUser;
 import java.math.BigDecimal;
 import java.util.List;
 
@@ -42,7 +49,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * GlobalExceptionHandler, валідація), а сервіс замінено Mockito-моком.
  */
 @WebMvcTest(ProductController.class)
-@Import(ProductMapper.class)
+@Import({ProductMapper.class, SecurityConfiguration.class, ProblemDetailsAuthenticationEntryPoint.class, ProblemDetailsAccessDeniedHandler.class})
+@WithMockUser
 class ProductControllerIT {
 
     private static final String URL = "/api/products";
@@ -180,8 +188,7 @@ class ProductControllerIT {
     @Test
     void create_blankNameAndNegativePrice_returns400WithFieldErrors() throws Exception {
         String body = """
-                {"name":"","price":-5,"categoryId":1}
-                """;
+                {"name":"","price":-5,"categoryId":1}""";
 
         mockMvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest())
@@ -351,7 +358,7 @@ class ProductControllerIT {
         when(productService.getTopSold(5))
                 .thenReturn(List.of(new TopSoldProductDto(1L, "Star Yarn", 7L)));
 
-        mockMvc.perform(get(URL + "/top-sold"))
+        mockMvc.perform(get(URL + "/top-sold").header("X-API-Key", "committee-key-7f3a9c"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].productName").value("Star Yarn"))
                 .andExpect(jsonPath("$[0].totalQuantity").value(7));
@@ -359,7 +366,7 @@ class ProductControllerIT {
 
     @Test
     void getTopSold_zeroLimit_returns400() throws Exception {
-        mockMvc.perform(get(URL + "/top-sold").param("limit", "0"))
+        mockMvc.perform(get(URL + "/top-sold").param("limit", "0").header("X-API-Key", "committee-key-7f3a9c"))
                 .andExpect(status().isBadRequest());
     }
 }
